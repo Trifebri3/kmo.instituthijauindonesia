@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="KMO IHI">
     <link rel="manifest" href="/manifest.json">
-    <link rel="icon" type="image/png" href="{{ asset('logo.PNG') }}">
+    <link rel="icon" type="image/png" href="{{ asset('IMG_2724.PNG') }}">
     <title>@yield('title', 'KMO — Centralized Content & Production | Institut Hijau Indonesia')</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -21,7 +21,7 @@
     <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-emerald-900/10">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
             <a href="{{ auth()->check() ? route('dashboard') : route('public.request.create') }}" class="flex items-center gap-2.5 min-w-0">
-                <img src="{{ asset('logo.PNG') }}" alt="KMO IHI" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shrink-0 shadow-2xs">
+                <img src="{{ asset('IMG_2724.PNG') }}" alt="KMO IHI" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shrink-0 shadow-2xs">
                 <div class="min-w-0">
                     <div class="font-extrabold text-sm text-emerald-950 truncate">KMO IHI</div>
                     <div class="hidden sm:block text-[11px] text-slate-500">One Gate &middot; Multiple Teams &middot; Accountable Results</div>
@@ -222,11 +222,11 @@ function showNativeAndToast(item) {
         if (swRegistration && swRegistration.showNotification) {
             swRegistration.showNotification(item.title, {
                 body: item.body,
-                icon: '/logo.PNG',
+                icon: '/IMG_2724.PNG',
                 data: { url: item.url }
             });
         } else {
-            new Notification(item.title, { body: item.body, icon: '/logo.PNG' });
+            new Notification(item.title, { body: item.body, icon: '/IMG_2724.PNG' });
         }
     }
 }
