@@ -1,19 +1,25 @@
 <?php
 
-use Illuminate\Http\Request;
+use App\Http\Controllers\Api\KetuaTim\KetuaTimApiController;
+use App\Http\Controllers\Api\SuperAdmin\SuperAdminApiController;
+use App\Http\Controllers\Api\User\UserApiController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/health', function () {
-    return response()->json([
-        'status' => 'ok',
-        'app' => config('app.name'),
-        'sso_portal' => config('services.in_portal.url'),
-    ]);
-});
+// Isolated API per Role: User, Ketua Tim, Super Admin
+Route::middleware(['web', 'auth'])->group(function () {
+    Route::prefix('user')->name('api.user.')->middleware('role.user')->group(function () {
+        Route::get('/profile', [UserApiController::class, 'profile'])->name('profile');
+        Route::get('/requests', [UserApiController::class, 'requests'])->name('requests');
+        Route::get('/tasks', [UserApiController::class, 'tasks'])->name('tasks');
+    });
 
-Route::middleware('auth')->get('/me', function (Request $request) {
-    return response()->json([
-        'user' => $request->user(),
-        'portal' => $request->session()->get('in_portal_user', []),
-    ]);
+    Route::prefix('ketua-tim')->name('api.ketua_tim.')->middleware('role.ketua_tim')->group(function () {
+        Route::get('/teams', [KetuaTimApiController::class, 'teams'])->name('teams');
+        Route::get('/contents', [KetuaTimApiController::class, 'contents'])->name('contents');
+    });
+
+    Route::prefix('superadmin')->name('api.superadmin.')->middleware('role.superadmin')->group(function () {
+        Route::get('/overview', [SuperAdminApiController::class, 'overview'])->name('overview');
+        Route::get('/requests', [SuperAdminApiController::class, 'requests'])->name('requests');
+    });
 });

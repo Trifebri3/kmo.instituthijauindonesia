@@ -24,25 +24,29 @@ Route::get('/sso/in', [SsoController::class, 'redirectToInPortal'])->name('sso.i
 Route::get('/sso/callback', [SsoController::class, 'callback'])->name('sso.callback');
 Route::post('/logout', [SsoController::class, 'logout'])->name('logout');
 
-// Authenticated Workspaces
+// Authenticated Role Entry & Legacy Redirects
 Route::middleware('auth')->group(function () {
     Route::get('/api/notifications/unread', [NotificationController::class, 'unread'])->name('notifications.unread');
     Route::post('/api/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
     Route::post('/api/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 
-    Route::get('/', [WorkspaceController::class, 'index'])->name('dashboard');
-    Route::get('/teams/{organization}', [WorkspaceController::class, 'showTeam'])->name('teams.show');
+    Route::get('/', fn () => redirect()->route(auth()->user()->dashboardRoute()))->name('dashboard');
+    Route::get('/teams/{organization}', fn (\App\Models\Organization $organization) => redirect()->route('ketua_tim.teams.show', $organization))->name('teams.show');
     Route::post('/teams/{organization}/invite', [WorkspaceController::class, 'inviteMember'])->name('teams.invite');
 
-    Route::get('/contents/{content}', [WorkspaceController::class, 'showContent'])->name('contents.show');
+    Route::get('/contents/{content}', function (\App\Models\Content $content) {
+        return auth()->user()->isUserRole()
+            ? redirect()->route('user.contents.show', $content)
+            : redirect()->route('ketua_tim.contents.show', $content);
+    })->name('contents.show');
     Route::post('/contents/{content}/tasks', [WorkspaceController::class, 'delegateTask'])->name('contents.tasks.store');
     Route::post('/contents/{content}/production', [WorkspaceController::class, 'updateProduction'])->name('contents.production');
     Route::post('/contents/{content}/qc', [WorkspaceController::class, 'qcDecision'])->name('contents.qc');
     Route::post('/contents/{content}/evidence', [WorkspaceController::class, 'submitEvidenceAndComplete'])->name('contents.evidence');
 
-    // Central Approval & Super Admin Dashboard
+    // Legacy /admin alias -> redirects to isolated /superadmin
     Route::middleware(EnsureSuperAdmin::class)->prefix('admin')->name('admin.')->group(function () {
-        Route::get('/', [CentralApprovalController::class, 'index'])->name('index');
+        Route::get('/', fn () => redirect()->route('superadmin.dashboard'))->name('index');
         Route::post('/requests/{contentRequest}/approve', [CentralApprovalController::class, 'approveAndDistribute'])->name('requests.approve');
         Route::post('/requests/{contentRequest}/revision', [CentralApprovalController::class, 'requestRevision'])->name('requests.revision');
         Route::post('/requests/{contentRequest}/reject', [CentralApprovalController::class, 'reject'])->name('requests.reject');
@@ -53,3 +57,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('/invitations/{invitation}', [CentralApprovalController::class, 'cancelInvitation'])->name('invitations.cancel');
     });
 });
+
+// Isolated Role Route Modules (User, Ketua Tim, Super Admin)
+require __DIR__ . '/user.php';
+require __DIR__ . '/ketua_tim.php';
+require __DIR__ . '/superadmin.php';

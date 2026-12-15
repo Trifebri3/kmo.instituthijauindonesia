@@ -43,6 +43,42 @@ class User extends Authenticatable
         ], true);
     }
 
+    public function normalizedRole(): string
+    {
+        if ($this->isSuperAdmin()) {
+            return 'super_admin';
+        }
+
+        if (in_array($this->role, ['ketua_tim', 'admin_team'], true)) {
+            return 'ketua_tim';
+        }
+
+        if ($this->memberships()->where('is_team_admin', true)->exists()) {
+            return 'ketua_tim';
+        }
+
+        return 'user';
+    }
+
+    public function isKetuaTim(): bool
+    {
+        return $this->normalizedRole() === 'ketua_tim';
+    }
+
+    public function isUserRole(): bool
+    {
+        return $this->normalizedRole() === 'user';
+    }
+
+    public function dashboardRoute(): string
+    {
+        return match ($this->normalizedRole()) {
+            'super_admin' => 'superadmin.dashboard',
+            'ketua_tim' => 'ketua_tim.dashboard',
+            default => 'user.dashboard',
+        };
+    }
+
     public function memberships()
     {
         return $this->hasMany(OrganizationMember::class)->where('is_active', true);

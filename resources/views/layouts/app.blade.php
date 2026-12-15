@@ -40,11 +40,16 @@
                     Lacak Tiket
                 </a>
                 @auth
-                    <a href="{{ route('dashboard') }}" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50">
-                        Workspace
-                    </a>
-                    @if(auth()->user()->isSuperAdmin())
-                        <a href="{{ route('admin.index') }}" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-emerald-900 text-white font-semibold hover:bg-emerald-800">
+                    @if(auth()->user()->isUserRole())
+                        <a href="{{ route('user.dashboard') }}" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50">
+                            Dashboard User
+                        </a>
+                    @elseif(auth()->user()->isKetuaTim())
+                        <a href="{{ route('ketua_tim.dashboard') }}" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 font-semibold hover:bg-emerald-100">
+                            Dashboard Ketua Tim
+                        </a>
+                    @elseif(auth()->user()->isSuperAdmin())
+                        <a href="{{ route('superadmin.dashboard') }}" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-emerald-900 text-white font-semibold hover:bg-emerald-800">
                             Super Admin
                         </a>
                     @endif
