@@ -30,15 +30,15 @@ class KetuaTimDashboardController extends Controller
 
         $myOrganizations = $user->organizations()
             ->where('organizations.is_active', true)
+            ->wherePivot('is_active', true)
+            ->wherePivot('is_team_admin', true)
             ->withCount(['members', 'contents'])
             ->get();
 
         $orgIds = $myOrganizations->pluck('id')->all();
 
         $recentContents = Content::with(['organization', 'pic', 'tasks.assignee'])
-            ->where(function ($q) use ($orgIds, $user) {
-                $q->whereIn('organization_id', $orgIds)->orWhere('pic_user_id', $user->id);
-            })
+            ->whereIn('organization_id', $orgIds)
             ->latest()
             ->limit(30)
             ->get();
@@ -64,8 +64,8 @@ class KetuaTimDashboardController extends Controller
     public function showTeam(Organization $organization)
     {
         $user = Auth::user();
-        if (!$user->isSuperAdmin() && !$user->memberships()->where('organization_id', $organization->id)->exists()) {
-            abort(403, 'Anda bukan anggota workspace tim ini.');
+        if (!$user->isTeamAdminOf($organization->id)) {
+            abort(403, 'Anda tidak didelegasikan sebagai Ketua Tim untuk workspace ini.');
         }
 
         $members = $organization->members()->with('user')->get();
@@ -211,11 +211,13 @@ class KetuaTimDashboardController extends Controller
 
     public function showContent(Content $content)
     {
-        $this->authorizeContentAccess($content);
-        $content->load(['organization.members.user', 'request', 'pic', 'tasks.assignee', 'revisions.user']);
         $user = Auth::user();
+        if (!$user->isTeamAdminOf($content->organization_id)) {
+            abort(403, 'Anda tidak didelegasikan sebagai Ketua Tim untuk konten di tim ini.');
+        }
+        $content->load(['organization.members.user', 'request', 'pic', 'tasks.assignee', 'revisions.user']);
         $members = $content->organization->members;
-        $canDelegate = $user->isTeamAdminOf($content->organization_id);
+        $canDelegate = true;
 
         return view('ketua_tim.content', compact('content', 'members', 'canDelegate', 'user'));
     }

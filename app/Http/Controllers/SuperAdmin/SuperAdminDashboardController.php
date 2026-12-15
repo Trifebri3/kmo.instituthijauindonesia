@@ -9,6 +9,7 @@ use App\Models\ContentRequest;
 use App\Models\Organization;
 use App\Models\OrganizationMember;
 use App\Models\TeamInvitation;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class SuperAdminDashboardController extends CentralApprovalController
@@ -45,6 +46,7 @@ class SuperAdminDashboardController extends CentralApprovalController
 
         $logs = ActivityLog::with('user')->latest('created_at')->limit(30)->get();
         $allMembers = OrganizationMember::with(['user', 'organization'])->latest()->get();
+        $allUsers = User::where('is_active', true)->orderBy('name')->get();
         $pendingInvitations = TeamInvitation::with('organization')
             ->whereNull('accepted_at')
             ->where('expires_at', '>', now())
@@ -60,6 +62,7 @@ class SuperAdminDashboardController extends CentralApprovalController
             'statusFilter',
             'orgFilter',
             'allMembers',
+            'allUsers',
             'pendingInvitations'
         ));
     }

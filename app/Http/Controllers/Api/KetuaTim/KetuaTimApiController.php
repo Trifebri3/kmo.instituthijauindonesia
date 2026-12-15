@@ -13,6 +13,8 @@ class KetuaTimApiController extends Controller
         $teams = $request->user()
             ->organizations()
             ->where('organizations.is_active', true)
+            ->wherePivot('is_active', true)
+            ->wherePivot('is_team_admin', true)
             ->withCount(['members', 'contents'])
             ->get();
 
@@ -21,7 +23,14 @@ class KetuaTimApiController extends Controller
 
     public function contents(Request $request)
     {
-        $orgIds = $request->user()->organizations()->pluck('organizations.id')->all();
+        $orgIds = $request->user()
+            ->organizations()
+            ->where('organizations.is_active', true)
+            ->wherePivot('is_active', true)
+            ->wherePivot('is_team_admin', true)
+            ->pluck('organizations.id')
+            ->all();
+
         $contents = Content::with(['organization:id,name', 'pic:id,name', 'tasks:id,content_id,title,status,role_type'])
             ->whereIn('organization_id', $orgIds)
             ->latest()

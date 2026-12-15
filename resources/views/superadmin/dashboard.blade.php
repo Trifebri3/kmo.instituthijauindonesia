@@ -129,15 +129,20 @@
 
         <form action="{{ route('superadmin.members.invite') }}" method="POST" class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-4 text-xs" id="sa-invite-form">
             @csrf
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">1. Pilih Workspace / Tim *</label>
-                    <select name="organization_id" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2">
-                        @foreach($organizations as $org)
-                            <option value="{{ $org->id }}">{{ $org->name }} ({{ $org->type }})</option>
-                        @endforeach
-                    </select>
+            <div class="space-y-2">
+                <label class="block font-bold text-slate-700">1. Pilih 1 atau Lebih Workspace / Tim (Ketua Tim bisa memegang beberapa tim) *</label>
+                <div class="flex flex-wrap gap-2">
+                    @foreach($organizations as $org)
+                        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-emerald-400">
+                            <input type="checkbox" name="organization_ids[]" value="{{ $org->id }}" class="rounded text-emerald-700">
+                            <span class="font-semibold text-slate-800">{{ $org->name }}</span>
+                            <span class="text-[10px] text-slate-400 uppercase">({{ $org->type }})</span>
+                        </label>
+                    @endforeach
                 </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">2. Email (Internal atau Gmail/Luar) *</label>
                     <input type="email" name="email" required placeholder="nama@gmail.com" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2">
@@ -150,9 +155,9 @@
                     </select>
                 </div>
                 <div class="flex items-end">
-                    <label class="inline-flex items-center gap-2 font-bold text-slate-800 bg-white border border-slate-300 rounded-xl px-3 py-2 w-full cursor-pointer">
+                    <label class="inline-flex items-center gap-2 font-bold text-emerald-950 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 w-full cursor-pointer">
                         <input type="checkbox" name="is_team_admin" value="1" class="rounded text-emerald-700">
-                        <span>Jadikan Admin Tim</span>
+                        <span>Delegasikan sebagai Ketua Tim</span>
                     </label>
                 </div>
             </div>
@@ -277,15 +282,21 @@
     <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="rounded-3xl bg-white border border-slate-200 p-6 space-y-4">
             <h2 class="text-base font-bold">Struktur Organisasi &amp; Tim</h2>
-            <form action="{{ route('superadmin.organizations.store') }}" method="POST" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <form action="{{ route('superadmin.organizations.store') }}" method="POST" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 @csrf
-                <input type="text" name="name" placeholder="Nama Tim / Program / Divisi" required class="rounded-xl border border-slate-300 px-3 py-2">
+                <input type="text" name="name" placeholder="Nama Tim / Program / Divisi *" required class="rounded-xl border border-slate-300 px-3 py-2">
                 <select name="type" class="rounded-xl border border-slate-300 px-3 py-2">
                     <option value="tim_khusus">Tim Khusus</option>
                     <option value="program">Program</option>
                     <option value="divisi">Divisi</option>
                     <option value="bidang">Bidang</option>
                     <option value="unit">Unit</option>
+                </select>
+                <select name="ketua_user_id" class="rounded-xl border border-slate-300 px-3 py-2">
+                    <option value="">-- Delegasikan Ketua Tim (Opsional) --</option>
+                    @foreach($allUsers as $uOpt)
+                        <option value="{{ $uOpt->id }}">{{ $uOpt->name }} ({{ $uOpt->email }})</option>
+                    @endforeach
                 </select>
                 <button class="rounded-xl bg-emerald-800 text-white font-bold py-2">+ Tambah Tim</button>
             </form>
