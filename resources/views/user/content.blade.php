@@ -17,7 +17,7 @@
 
     @if($content->request)
         @php $req = $content->request; @endphp
-        <section class="rounded-3xl bg-white border border-emerald-200 p-5 sm:p-6 space-y-4 text-xs shadow-xs">
+        <section data-tour-title="1. Baca Brief Pengajuan" data-tour-desc="Ini adalah kebutuhan asli dari pengaju konten, termasuk tujuan, target, dan lampiran referensi." class="rounded-3xl bg-white border border-emerald-200 p-5 sm:p-6 space-y-4 text-xs shadow-xs">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div>
                     <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Detail Formulir Pengajuan</span>
@@ -64,7 +64,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-7 space-y-6">
             {{-- Daftar Tugas Saya & Catatan ACC / Revisi dari Ketua Tim --}}
-            <section class="rounded-3xl bg-white border border-slate-200 p-6 space-y-4 text-xs">
+            <section data-tour-title="2. Tugas Anda &amp; Catatan Revisi" data-tour-desc="Lihat peran tugas Anda di sini. Jika Ketua Tim meminta revisi, catatannya akan tampil dengan kotak kuning. Setelah selesai mengerjakan form di bawah, klik Tandai Tugas Selesai &amp; Teruskan." class="rounded-3xl bg-white border border-slate-200 p-6 space-y-4 text-xs">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-sm font-extrabold text-slate-900">Tugas Saya ({{ $myTasks->count() }})</h2>
                     <span class="text-[11px] text-slate-500">Hanya menampilkan form sesuai peran Anda</span>

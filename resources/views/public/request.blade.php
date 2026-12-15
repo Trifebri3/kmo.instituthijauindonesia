@@ -13,7 +13,7 @@
     <form action="{{ route('public.request.store') }}" method="POST" enctype="multipart/form-data" class="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
         @csrf
 
-        <div class="space-y-4">
+        <div class="space-y-4" data-tour-title="1. Isi Identitas Pengaju" data-tour-desc="Masukkan nama, email aktif, nomor WhatsApp, dan asal program/divisi Anda agar tim kami mudah menghubungi Anda.">
             <h2 class="text-sm font-extrabold text-emerald-950 border-b border-slate-100 pb-2">1. Identitas Pengaju</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div>

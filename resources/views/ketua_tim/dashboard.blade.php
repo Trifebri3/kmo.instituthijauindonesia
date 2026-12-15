@@ -18,7 +18,7 @@
     </div>
 
     <!-- KPI Management Ketua Tim -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div data-tour-title="1. Ringkasan Pekerjaan Tim" data-tour-desc="Lihat cepat berapa tim yang Anda pimpin, konten yang belum didelegasikan, dan antrean hasil kerja yang menunggu ACC Anda." class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="rounded-2xl bg-white border border-slate-200 p-4">
             <div class="text-[11px] font-bold text-slate-400 uppercase">Tim yang Dipimpin</div>
             <div class="text-2xl font-extrabold text-emerald-900 mt-1">{{ $myOrganizations->count() }}</div>
@@ -40,7 +40,7 @@
     <!-- Approval QC & Delegasi Cepat -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Antrean Approval QC -->
-        <section class="lg:col-span-6 rounded-3xl bg-white border border-sky-200 p-5 space-y-4">
+        <section data-tour-title="2. Antrean ACC &amp; Revisi (QC)" data-tour-desc="Buka konten di sini untuk memeriksa hasil kerja anggota tim, lalu beri ACC atau Minta Revisi beserta catatan perbaikannya." class="lg:col-span-6 rounded-3xl bg-white border border-sky-200 p-5 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
                     <span class="text-[10px] font-bold uppercase text-sky-700">Approval &amp; Quality Control</span>

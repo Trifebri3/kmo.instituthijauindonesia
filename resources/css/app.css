@@ -8,3 +8,48 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+@keyframes kmoPopIn {
+    0% { opacity: 0; transform: scale(0.92) translateY(-8px); }
+    65% { opacity: 1; transform: scale(1.02) translateY(0); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes kmoShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+}
+
+@keyframes kmoPulseRing {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+    70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+@keyframes kmoTourHighlight {
+    0%, 100% { box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.55), 0 10px 30px -5px rgba(6, 78, 59, 0.25); }
+    50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0.25), 0 10px 30px -5px rgba(6, 78, 59, 0.35); }
+}
+
+.kmo-anim-success {
+    animation: kmoPopIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.kmo-anim-error {
+    animation: kmoPopIn 0.3s ease-out forwards, kmoShake 0.42s ease-in-out 0.1s;
+}
+
+.kmo-pulse-badge {
+    animation: kmoPulseRing 1.8s infinite;
+}
+
+.kmo-tour-active {
+    position: relative;
+    z-index: 45 !important;
+    border-radius: 1.5rem;
+    animation: kmoTourHighlight 1.6s ease-in-out infinite;
+    background-color: #ffffff;
+}

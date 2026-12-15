@@ -12,7 +12,7 @@
     </div>
 
     <!-- Central Metrics -->
-    <section class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 text-center">
+    <section data-tour-title="1. Ringkasan Ekosistem KMO" data-tour-desc="Pantau seluruh pengajuan baru, konten yang sedang diproduksi, antrean QC, hingga konten yang sudah selesai dari satu layar." class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 text-center">
         <div class="rounded-2xl bg-white border border-slate-200 p-3.5">
             <div class="text-[11px] text-slate-500">Total Request</div>
             <div class="text-xl font-extrabold mt-0.5">{{ $stats['total_requests'] }}</div>
@@ -48,7 +48,7 @@
     </section>
 
     <!-- Antrean Central Approval -->
-    <section class="rounded-3xl bg-white border border-slate-200 p-6 space-y-4">
+    <section data-tour-title="2. Pusat Persetujuan &amp; Distribusi" data-tour-desc="Periksa pengajuan yang masuk, lalu klik Setujui &amp; Distribusikan ke Tim yang tepat (misalnya Tim Media atau Program terkait)." class="rounded-3xl bg-white border border-slate-200 p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold">Antrean Pengajuan Konten</h2>
             <form action="{{ route('superadmin.dashboard') }}" method="GET" class="flex gap-2 text-xs">

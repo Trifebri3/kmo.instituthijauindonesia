@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', $content->content_code . ' â€” Produksi Konten')
 
@@ -106,7 +106,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Left: Production, QC, & Publication Evidence Gate -->
         <div class="lg:col-span-7 space-y-6">
-            <section class="rounded-3xl bg-white border border-slate-200 p-6 space-y-4 text-xs">
+            <section data-tour-title="2. Workspace Produksi Konten" data-tour-desc="Lihat atau lengkapi naskah, caption, link desain, dan file final hasil kerja tim di sini." class="rounded-3xl bg-white border border-slate-200 p-6 space-y-4 text-xs">
                 <h2 class="text-sm font-bold">1. Workspace Produksi Konten</h2>
                 <form action="{{ route('ketua_tim.contents.production', $content) }}" method="POST" enctype="multipart/form-data" class="space-y-3">
                     @csrf
@@ -184,7 +184,7 @@
 
         <!-- Right: Task Delegation & Revision History -->
         <div class="lg:col-span-5 space-y-6">
-            <section class="rounded-3xl bg-white border border-slate-200 p-6 space-y-4 text-xs">
+            <section data-tour-title="1. Alur Pekerjaan, ACC &amp; Revisi" data-tour-desc="Di sini Anda bisa langsung memberi catatan lalu klik ACC &amp; Teruskan atau Minta Revisi untuk setiap tugas anggota. Di bawahnya Anda bisa membuat alur tugas baru (disebar bareng atau berurutan)." class="rounded-3xl bg-white border border-slate-200 p-6 space-y-4 text-xs">
                 <div class="flex items-center justify-between">
                     <h2 class="text-sm font-extrabold text-slate-900">Alur Pekerjaan &amp; Delegasi ({{ $content->tasks->count() }})</h2>
                     <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">Paralel / Berurutan</span>

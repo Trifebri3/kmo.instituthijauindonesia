@@ -16,7 +16,7 @@
     </div>
 
     <!-- Riwayat Pengajuan Konten Saya & Tracking -->
-    <section class="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+    <section data-tour-title="1. Pantau Pengajuan Konten Anda" data-tour-desc="Semua permintaan konten yang pernah Anda ajukan muncul di sini lengkap dengan status persetujuan hingga publikasi." class="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
                 <h2 class="text-sm sm:text-base font-extrabold text-emerald-950">Riwayat Pengajuan Konten Saya &amp; Tracking</h2>
@@ -95,7 +95,7 @@
     </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section class="lg:col-span-5 space-y-4">
+        <section data-tour-title="2. Daftar Tugas Anda" data-tour-desc="Klik salah satu tugas di sini untuk melihat brief pengaju dan mengisi form hasil kerja sesuai peran Anda (Copywriter, Designer, atau Publisher). Jika ada revisi dari Ketua Tim, catatannya akan tampil di dalam." class="lg:col-span-5 space-y-4">
             <h2 class="text-sm font-extrabold text-emerald-950">Tugas Saya ({{ $myTasks->count() }})</h2>
             @forelse($myTasks as $task)
                 <a href="{{ route('user.contents.show', $task->content_id) }}" class="block rounded-2xl bg-white border border-slate-200 p-4 hover:border-emerald-400 transition text-xs">
