@@ -228,6 +228,91 @@ class KetuaTimDashboardController extends Controller
             abort(403);
         }
 
+        $flowMode = $request->input('flow_mode', 'parallel');
+        if (!in_array($flowMode, ['parallel', 'sequential'], true)) {
+            $flowMode = 'parallel';
+        }
+
+        // Support both multi-step workflow array (tasks[]) and single task inputs
+        if ($request->has('tasks') && is_array($request->input('tasks'))) {
+            $data = $request->validate([
+                'flow_mode' => ['nullable', 'in:parallel,sequential'],
+                'tasks' => ['required', 'array', 'min:1'],
+                'tasks.*.assigned_to' => ['required', 'exists:users,id'],
+                'tasks.*.role_type' => ['required', 'in:copywriter,editor,designer,social_media,publisher,dokumentator,reviewer'],
+                'tasks.*.title' => ['required', 'string', 'max:180'],
+                'tasks.*.description' => ['nullable', 'string', 'max:1000'],
+                'tasks.*.deadline' => ['nullable', 'date'],
+                'tasks.*.priority' => ['nullable', 'in:low,normal,high,urgent'],
+                'tasks.*.step_order' => ['nullable', 'integer', 'min:1'],
+                'tasks.*.is_primary_pic' => ['nullable', 'boolean'],
+            ]);
+
+            $items = collect($data['tasks'])->values();
+            $hasExistingActive = ContentTask::where('content_id', $content->id)
+                ->whereIn('status', ['assigned', 'in_progress', 'revision'])
+                ->exists();
+            $baseStep = ((int) ContentTask::where('content_id', $content->id)->max('step_order')) ?: 0;
+
+            $createdCount = 0;
+            $firstAssigneeId = null;
+
+            foreach ($items as $idx => $row) {
+                $stepOrder = $flowMode === 'sequential'
+                    ? (int) ($row['step_order'] ?? ($baseStep + $idx + 1))
+                    : 1;
+
+                $isFirstSequential = ($flowMode === 'sequential' && !$hasExistingActive && $idx === 0);
+                $status = ($flowMode === 'parallel' || $isFirstSequential) ? 'assigned' : 'waiting';
+                $isPrimary = !empty($row['is_primary_pic']) || ($idx === 0 && !$content->pic_user_id);
+
+                $task = ContentTask::create([
+                    'content_id' => $content->id,
+                    'assigned_to' => $row['assigned_to'],
+                    'role_type' => $row['role_type'],
+                    'is_primary_pic' => $isPrimary,
+                    'step_order' => $stepOrder,
+                    'flow_mode' => $flowMode,
+                    'title' => trim($row['title']),
+                    'description' => $row['description'] ?? null,
+                    'deadline' => $row['deadline'] ?? $content->target_publish_date,
+                    'priority' => $row['priority'] ?? 'normal',
+                    'status' => $status,
+                ]);
+
+                if ($firstAssigneeId === null || $isPrimary) {
+                    $firstAssigneeId = (int) $row['assigned_to'];
+                }
+
+                ActivityLog::record(Auth::id(), 'ContentTask', $task->id, 'delegated', "Tugas tahap {$stepOrder} ({$task->title}) diberikan ke user #{$row['assigned_to']}.");
+
+                if ($status === 'assigned' && ($assignee = User::find($row['assigned_to']))) {
+                    $targetRoute = $assignee->isKetuaTim()
+                        ? route('ketua_tim.contents.show', $content)
+                        : route('user.contents.show', $content);
+
+                    app(KmoNotificationService::class)->notifyUsers(
+                        $assignee,
+                        "Tugas Baru (Tahap {$stepOrder}): {$task->title}",
+                        "Anda ditugaskan sebagai " . ucfirst($row['role_type']) . " untuk konten \"{$content->title}\".",
+                        $targetRoute,
+                        'task_assigned'
+                    );
+                }
+                $createdCount++;
+            }
+
+            if ($firstAssigneeId && (!$content->pic_user_id || $content->status === 'assigned')) {
+                $content->update([
+                    'pic_user_id' => $content->pic_user_id ?: $firstAssigneeId,
+                    'status' => $content->status === 'assigned' ? 'in_progress' : $content->status,
+                ]);
+            }
+
+            return back()->with('success', "{$createdCount} tugas alur " . ($flowMode === 'sequential' ? 'berurutan (A → B → C)' : 'paralel (disebar bareng)') . ' berhasil didelegasikan!');
+        }
+
+        // Legacy single-row fallback
         $data = $request->validate([
             'assigned_to' => ['required', 'exists:users,id'],
             'role_type' => ['required', 'in:copywriter,editor,designer,social_media,publisher,dokumentator,reviewer'],
@@ -243,6 +328,8 @@ class KetuaTimDashboardController extends Controller
             'assigned_to' => $data['assigned_to'],
             'role_type' => $data['role_type'],
             'is_primary_pic' => $isPrimary,
+            'step_order' => 1,
+            'flow_mode' => 'parallel',
             'title' => $data['title'],
             'deadline' => $data['deadline'] ?? $content->target_publish_date,
             'priority' => $data['priority'],
@@ -259,11 +346,15 @@ class KetuaTimDashboardController extends Controller
         ActivityLog::record(Auth::id(), 'ContentTask', $task->id, 'delegated', "Tugas {$data['role_type']} ({$data['title']}) diberikan ke user #{$data['assigned_to']}.");
 
         if ($assignee = User::find($data['assigned_to'])) {
+            $targetRoute = $assignee->isKetuaTim()
+                ? route('ketua_tim.contents.show', $content)
+                : route('user.contents.show', $content);
+
             app(KmoNotificationService::class)->notifyUsers(
                 $assignee,
                 "Tugas Baru: {$data['title']}",
                 "Anda ditugaskan sebagai " . ucfirst($data['role_type']) . " untuk konten \"{$content->title}\".",
-                route('ketua_tim.contents.show', $content),
+                $targetRoute,
                 'task_assigned'
             );
         }

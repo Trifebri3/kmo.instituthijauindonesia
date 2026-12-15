@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Concerns;
 use App\Models\ActivityLog;
 use App\Models\Content;
 use App\Models\ContentRevision;
+use App\Models\ContentTask;
+use App\Services\KmoNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -103,6 +105,77 @@ trait HandlesContentProduction
         }
 
         return back()->with('success', 'Bukti publikasi / file final berhasil diunggah.');
+    }
+
+    public function completeTask(Request $request, Content $content, ContentTask $task)
+    {
+        $this->authorizeContentAccess($content);
+        if ($task->content_id !== $content->id) {
+            abort(404);
+        }
+
+        $user = Auth::user();
+        if ($task->assigned_to !== $user->id && !$user->isTeamAdminOf($content->organization_id)) {
+            abort(403, 'Anda tidak berhak menyelesaikan tugas milik anggota lain.');
+        }
+
+        if ($task->status === 'waiting') {
+            return back()->with('error', 'Tugas ini masih menunggu tahap sebelumnya selesai.');
+        }
+
+        $data = $request->validate([
+            'submission_url' => ['nullable', 'url', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $task->update([
+            'status' => 'completed',
+            'submission_url' => $data['submission_url'] ?? $task->submission_url,
+            'notes' => $data['notes'] ?? $task->notes,
+            'completed_at' => now(),
+        ]);
+
+        ActivityLog::record($user->id, 'ContentTask', $task->id, 'completed', "Tugas tahap {$task->step_order} ({$task->title}) diselesaikan.");
+
+        // Buka tahap berikutnya jika masih ada tugas berurutan yang berstatus waiting
+        $hasPendingAtSameStep = ContentTask::where('content_id', $content->id)
+            ->where('step_order', $task->step_order)
+            ->whereIn('status', ['assigned', 'in_progress', 'revision', 'waiting'])
+            ->exists();
+
+        if (!$hasPendingAtSameStep) {
+            $nextStepOrder = ContentTask::where('content_id', $content->id)
+                ->where('step_order', '>', $task->step_order)
+                ->where('status', 'waiting')
+                ->min('step_order');
+
+            if ($nextStepOrder !== null) {
+                $nextTasks = ContentTask::with('assignee')
+                    ->where('content_id', $content->id)
+                    ->where('step_order', $nextStepOrder)
+                    ->where('status', 'waiting')
+                    ->get();
+
+                foreach ($nextTasks as $nt) {
+                    $nt->update(['status' => 'assigned']);
+                    if ($nt->assignee) {
+                        $targetRoute = $nt->assignee->isKetuaTim()
+                            ? route('ketua_tim.contents.show', $content)
+                            : route('user.contents.show', $content);
+
+                        app(KmoNotificationService::class)->notifyUsers(
+                            $nt->assignee,
+                            "Giliran Anda (Tahap {$nt->step_order}): {$nt->title}",
+                            "Tahap sebelumnya telah selesai. Tugas Anda untuk konten \"{$content->title}\" sekarang aktif.",
+                            $targetRoute,
+                            'task_unlocked'
+                        );
+                    }
+                }
+            }
+        }
+
+        return back()->with('success', "Tugas \"{$task->title}\" ditandai selesai! Tahap berikutnya (jika ada) otomatis diaktifkan.");
     }
 
     protected function authorizeContentAccess(Content $content): void

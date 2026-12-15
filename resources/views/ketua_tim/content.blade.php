@@ -185,45 +185,154 @@
         <!-- Right: Task Delegation & Revision History -->
         <div class="lg:col-span-5 space-y-6">
             <section class="rounded-3xl bg-white border border-slate-200 p-6 space-y-4 text-xs">
-                <h2 class="text-sm font-bold">Delegasi Tugas Tim ({{ $content->tasks->count() }})</h2>
-                <div class="space-y-2">
-                    @foreach($content->tasks as $t)
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                            <div class="flex items-center justify-between">
-                                <span class="font-bold">{{ $t->title }}</span>
-                                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-bold uppercase">{{ $t->role_type }}</span>
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-extrabold text-slate-900">Alur Pekerjaan &amp; Delegasi ({{ $content->tasks->count() }})</h2>
+                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">Paralel / Berurutan</span>
+                </div>
+
+                @php $sortedTasks = $content->tasks->sortBy('step_order'); @endphp
+                <div class="space-y-2.5">
+                    @forelse($sortedTasks as $t)
+                        @php
+                            $tBadge = match($t->status) {
+                                'completed' => ['label' => 'Selesai ✓', 'cls' => 'bg-emerald-100 text-emerald-900'],
+                                'waiting' => ['label' => 'Menunggu Tahap Sebelumnya', 'cls' => 'bg-slate-200 text-slate-600'],
+                                default => ['label' => 'Aktif Dikerjakan', 'cls' => 'bg-sky-100 text-sky-900'],
+                            };
+                        @endphp
+                        <div class="p-3 rounded-2xl border {{ $t->status === 'completed' ? 'bg-emerald-50/40 border-emerald-200' : ($t->status === 'waiting' ? 'bg-slate-50 border-slate-200 opacity-80' : 'bg-white border-sky-200') }} space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white font-bold text-[10px]">Tahap {{ $t->step_order ?? 1 }}</span>
+                                    <span class="font-bold text-slate-900">{{ $t->title }}</span>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $tBadge['cls'] }}">{{ $tBadge['label'] }}</span>
                             </div>
-                            <div class="text-slate-600 mt-1">PIC: {{ $t->assignee->name }} {{ $t->is_primary_pic ? '(PIC Utama)' : '' }}</div>
+                            <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-600">
+                                <span>Pelaksana: <strong>{{ $t->assignee?->name ?? '-' }}</strong> ({{ strtoupper($t->role_type) }}){{ $t->is_primary_pic ? ' • PIC Utama' : '' }}</span>
+                                <span>Deadline: {{ $t->deadline?->format('d M Y') ?? '-' }}</span>
+                            </div>
+                            @if($t->submission_url || $t->notes)
+                                <div class="pt-1 border-t border-slate-100 text-[11px] text-slate-600 space-y-0.5">
+                                    @if($t->submission_url)
+                                        <div>Hasil: <a href="{{ $t->submission_url }}" target="_blank" class="text-emerald-700 font-bold underline">Buka Link Hasil &#8599;</a></div>
+                                    @endif
+                                    @if($t->notes)
+                                        <div>Catatan: {{ $t->notes }}</div>
+                                    @endif
+                                </div>
+                            @endif
+                            @if($t->status !== 'completed' && $t->status !== 'waiting')
+                                <form action="{{ route('ketua_tim.contents.tasks.complete', [$content, $t]) }}" method="POST" class="pt-1">
+                                    @csrf
+                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-800 text-white font-bold text-[10px]">Tandai Selesai &amp; Teruskan &rarr;</button>
+                                </form>
+                            @endif
                         </div>
-                    @endforeach
+                    @empty
+                        <div class="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-slate-400 text-center italic">
+                            Belum ada tugas didelegasikan. Buat alur pekerjaan di bawah!
+                        </div>
+                    @endforelse
                 </div>
 
                 @if($canDelegate)
-                    <form action="{{ route('ketua_tim.contents.tasks.store', $content) }}" method="POST" class="pt-3 border-t border-slate-100 space-y-2.5">
+                    <form action="{{ route('ketua_tim.contents.tasks.store', $content) }}" method="POST" class="pt-4 border-t border-slate-100 space-y-3" id="workflow-delegate-form">
                         @csrf
-                        <div class="font-bold text-slate-800">+ Tambah Penugasan (Boleh Multi-Editor/Copywriter)</div>
-                        <input type="text" name="title" required placeholder="Nama tugas (misal: Copywriting & Caption)" class="w-full rounded-xl border border-slate-300 px-3 py-2">
-                        <select name="assigned_to" required class="w-full rounded-xl border border-slate-300 px-3 py-2">
-                            @foreach($members as $mem)
-                                <option value="{{ $mem->user_id }}">{{ $mem->user->name }} ({{ implode(', ', $mem->roles ?? []) }})</option>
-                            @endforeach
-                        </select>
-                        <div class="grid grid-cols-2 gap-2">
-                            <select name="role_type" class="rounded-xl border border-slate-300 px-3 py-2">
-                                @foreach(['copywriter', 'editor', 'designer', 'social_media', 'publisher', 'dokumentator', 'reviewer'] as $rt)
-                                    <option value="{{ $rt }}">{{ ucfirst($rt) }}</option>
-                                @endforeach
-                            </select>
-                            <select name="priority" class="rounded-xl border border-slate-300 px-3 py-2">
-                                <option value="normal">Normal</option>
-                                <option value="high">High</option>
-                                <option value="urgent">Urgent</option>
-                            </select>
+                        <div>
+                            <div class="font-bold text-emerald-950">+ Buat Alur Pekerjaan / Delegasi Tugas</div>
+                            <div class="text-[11px] text-slate-500">Pilih disebar bareng atau berurutan (A &rarr; B &rarr; C).</div>
                         </div>
-                        <input type="date" name="deadline" value="{{ $content->target_publish_date?->toDateString() }}" class="w-full rounded-xl border border-slate-300 px-3 py-2">
-                        <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="is_primary_pic" value="1"> Tetapkan sebagai PIC Utama</label>
-                        <button type="submit" class="w-full py-2 rounded-xl bg-slate-900 text-white font-bold">Delegasikan Tugas</button>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50/50">
+                                <input type="radio" name="flow_mode" value="parallel" checked onchange="updateFlowModeUI()" class="mt-0.5">
+                                <div>
+                                    <div class="font-bold text-slate-900">Disebar Bareng</div>
+                                    <div class="text-[10px] text-slate-500">Semua langsung aktif</div>
+                                </div>
+                            </label>
+                            <label class="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50/50">
+                                <input type="radio" name="flow_mode" value="sequential" onchange="updateFlowModeUI()" class="mt-0.5">
+                                <div>
+                                    <div class="font-bold text-slate-900">Berurutan (A &rarr; B)</div>
+                                    <div class="text-[10px] text-slate-500">Lanjut otomatis per tahap</div>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div id="workflow-rows" class="space-y-2.5">
+                            <div class="wf-row p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="wf-step-label font-extrabold text-emerald-800 text-[11px]">Tahap 1</span>
+                                    <input type="hidden" name="tasks[0][step_order]" value="1" class="wf-step-input">
+                                    <button type="button" onclick="removeWorkflowRow(this)" class="hidden wf-remove text-rose-600 font-bold text-[10px]">Hapus</button>
+                                </div>
+                                <input type="text" name="tasks[0][title]" required placeholder="Bagian / Nama Tugas (misal: Buat Naskah & Caption)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <select name="tasks[0][assigned_to]" required class="rounded-xl border border-slate-300 bg-white px-3 py-2">
+                                        @foreach($members as $mem)
+                                            <option value="{{ $mem->user_id }}">{{ $mem->user->name }} ({{ implode(', ', $mem->roles ?? []) }})</option>
+                                        @endforeach
+                                    </select>
+                                    <select name="tasks[0][role_type]" class="rounded-xl border border-slate-300 bg-white px-3 py-2">
+                                        @foreach(['copywriter', 'editor', 'designer', 'social_media', 'publisher', 'dokumentator', 'reviewer'] as $rt)
+                                            <option value="{{ $rt }}">{{ ucfirst(str_replace('_', ' ', $rt)) }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input type="date" name="tasks[0][deadline]" value="{{ $content->target_publish_date?->toDateString() }}" class="rounded-xl border border-slate-300 bg-white px-3 py-2">
+                                    <select name="tasks[0][priority]" class="rounded-xl border border-slate-300 bg-white px-3 py-2">
+                                        <option value="normal">Prioritas: Normal</option>
+                                        <option value="high">Prioritas: High</option>
+                                        <option value="urgent">Prioritas: Urgent</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button type="button" onclick="addWorkflowRow()" class="px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 font-bold hover:bg-emerald-100">
+                                + Tambah Orang / Tahap
+                            </button>
+                            <button type="submit" class="flex-1 py-2 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800">
+                                Terapkan &amp; Delegasikan
+                            </button>
+                        </div>
                     </form>
+
+                    <script>
+                        let wfIdx = 1;
+                        function addWorkflowRow() {
+                            const container = document.getElementById('workflow-rows');
+                            const firstRow = container.querySelector('.wf-row');
+                            const clone = firstRow.cloneNode(true);
+                            clone.querySelectorAll('input, select').forEach(el => {
+                                const name = el.getAttribute('name');
+                                if (name) el.setAttribute('name', name.replace(/tasks\[\d+\]/, 'tasks[' + wfIdx + ']'));
+                                if (el.type === 'text') el.value = '';
+                            });
+                            clone.querySelector('.wf-remove').classList.remove('hidden');
+                            container.appendChild(clone);
+                            wfIdx++;
+                            renumberWorkflowRows();
+                        }
+                        function removeWorkflowRow(btn) {
+                            const row = btn.closest('.wf-row');
+                            if (row) row.remove();
+                            renumberWorkflowRows();
+                        }
+                        function renumberWorkflowRows() {
+                            const rows = document.querySelectorAll('#workflow-rows .wf-row');
+                            const isSeq = document.querySelector('input[name="flow_mode"]:checked')?.value === 'sequential';
+                            rows.forEach((row, i) => {
+                                row.querySelector('.wf-step-label').innerText = isSeq ? `Tahap ${i + 1} (Urutan ${i + 1})` : `Tugas #${i + 1} (Paralel)`;
+                                row.querySelector('.wf-step-input').value = i + 1;
+                            });
+                        }
+                        function updateFlowModeUI() { renumberWorkflowRows(); }
+                    </script>
                 @endif
             </section>
 

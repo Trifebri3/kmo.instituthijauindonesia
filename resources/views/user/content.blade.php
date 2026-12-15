@@ -106,6 +106,31 @@
 
         <div class="lg:col-span-5 space-y-4">
             <section class="rounded-3xl bg-white border border-slate-200 p-6 space-y-3 text-xs">
+                <h2 class="text-sm font-bold">Alur Pekerjaan &amp; Tugas ({{ $content->tasks->count() }})</h2>
+                @foreach($content->tasks->sortBy('step_order') as $t)
+                    <div class="p-3 rounded-2xl border {{ $t->status === 'completed' ? 'bg-emerald-50/40 border-emerald-200' : ($t->status === 'waiting' ? 'bg-slate-50 border-slate-200 opacity-80' : 'bg-white border-sky-200') }} space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-slate-900">Tahap {{ $t->step_order ?? 1 }}: {{ $t->title }}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase {{ $t->status === 'completed' ? 'bg-emerald-100 text-emerald-900' : ($t->status === 'waiting' ? 'bg-slate-200 text-slate-600' : 'bg-sky-100 text-sky-900') }}">
+                                {{ $t->status === 'waiting' ? 'Menunggu Tahap Sebelumnya' : $t->status }}
+                            </span>
+                        </div>
+                        <div class="text-slate-600">Pelaksana: <strong>{{ $t->assignee?->name ?? '-' }}</strong> ({{ strtoupper($t->role_type) }}) &middot; Deadline: {{ $t->deadline?->format('d M Y') ?? '-' }}</div>
+                        @if($t->assigned_to === $user->id && !in_array($t->status, ['completed', 'waiting'], true))
+                            <form action="{{ route('user.contents.tasks.complete', [$content, $t]) }}" method="POST" class="space-y-2 pt-2 border-t border-slate-100">
+                                @csrf
+                                <input type="url" name="submission_url" value="{{ $t->submission_url }}" placeholder="Link hasil tugas / Google Drive (opsional)" class="w-full rounded-xl border border-slate-300 px-3 py-1.5">
+                                <input type="text" name="notes" value="{{ $t->notes }}" placeholder="Catatan untuk tahap berikutnya (opsional)" class="w-full rounded-xl border border-slate-300 px-3 py-1.5">
+                                <button type="submit" class="w-full py-2 rounded-xl bg-emerald-800 text-white font-bold hover:bg-emerald-900">
+                                    Tandai Tugas Selesai &amp; Teruskan &rarr;
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                @endforeach
+            </section>
+
+            <section class="rounded-3xl bg-white border border-slate-200 p-6 space-y-3 text-xs">
                 <h2 class="text-sm font-bold">Riwayat Revisi &amp; QC</h2>
                 @forelse($content->revisions as $rev)
                     <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">

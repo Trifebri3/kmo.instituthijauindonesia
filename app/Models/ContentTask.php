@@ -11,6 +11,8 @@ class ContentTask extends Model
         'assigned_to',
         'role_type',
         'is_primary_pic',
+        'step_order',
+        'flow_mode',
         'title',
         'description',
         'deadline',
@@ -18,13 +20,16 @@ class ContentTask extends Model
         'status',
         'submission_url',
         'notes',
+        'completed_at',
     ];
 
     protected function casts(): array
     {
         return [
             'is_primary_pic' => 'boolean',
+            'step_order' => 'integer',
             'deadline' => 'date',
+            'completed_at' => 'datetime',
         ];
     }
 

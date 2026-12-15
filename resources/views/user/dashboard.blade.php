@@ -100,8 +100,10 @@
             @forelse($myTasks as $task)
                 <a href="{{ route('user.contents.show', $task->content_id) }}" class="block rounded-2xl bg-white border border-slate-200 p-4 hover:border-emerald-400 transition text-xs">
                     <div class="flex items-center justify-between">
-                        <span class="font-bold text-emerald-800 uppercase">{{ $task->role_type }}</span>
-                        <span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold uppercase">{{ $task->status }}</span>
+                        <span class="font-bold text-emerald-800 uppercase">Tahap {{ $task->step_order ?? 1 }} &middot; {{ $task->role_type }}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase {{ $task->status === 'waiting' ? 'bg-slate-200 text-slate-600' : ($task->status === 'completed' ? 'bg-emerald-100 text-emerald-900' : 'bg-sky-100 text-sky-900') }}">
+                            {{ $task->status === 'waiting' ? 'Menunggu Giliran' : $task->status }}
+                        </span>
                     </div>
                     <div class="font-bold text-sm text-slate-900 mt-1">{{ $task->title }}</div>
                     <div class="text-slate-500 mt-1">{{ $task->content?->content_code }} &middot; Deadline: {{ $task->deadline?->format('d M Y') ?? '-' }}</div>
