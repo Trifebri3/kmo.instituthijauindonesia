@@ -157,7 +157,7 @@ class WorkspaceController extends Controller
                 'name' => $data['name'],
                 'whatsapp' => $data['whatsapp'] ?? null,
                 'password' => Hash::make($data['password']),
-                'role' => $invitation->is_team_admin ? 'admin_team' : 'contributor',
+                'role' => $invitation->is_team_admin ? 'ketua_tim' : 'user',
                 'is_active' => true,
                 'email_verified_at' => now(),
             ]
@@ -175,7 +175,7 @@ class WorkspaceController extends Controller
         $invitation->update(['accepted_at' => now()]);
         Auth::login($user, true);
 
-        return redirect()->route('teams.show', $invitation->organization_id)
+        return redirect()->route($user->dashboardRoute())
             ->with('success', "Selamat datang di workspace {$invitation->organization->name}!");
     }
 

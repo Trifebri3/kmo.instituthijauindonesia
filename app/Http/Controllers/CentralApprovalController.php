@@ -210,7 +210,7 @@ class CentralApprovalController extends Controller
             $existing = User::where('email', $email)->first();
             $targetRole = ($existing && $existing->role === 'super_admin')
                 ? 'super_admin'
-                : ($isTeamAdmin ? 'admin_team' : ($existing?->role === 'admin_team' ? 'admin_team' : 'contributor'));
+                : ($isTeamAdmin ? 'ketua_tim' : ($existing && in_array($existing->role, ['ketua_tim', 'admin_team'], true) ? 'ketua_tim' : 'user'));
 
             $user = User::updateOrCreate(
                 ['email' => $email],
@@ -239,8 +239,8 @@ class CentralApprovalController extends Controller
 
         $existingUser = User::where('email', $email)->first();
         if ($existingUser) {
-            if ($isTeamAdmin && $existingUser->role === 'contributor') {
-                $existingUser->update(['role' => 'admin_team']);
+            if ($isTeamAdmin && in_array($existingUser->role, ['user', 'contributor'], true)) {
+                $existingUser->update(['role' => 'ketua_tim']);
             }
 
             OrganizationMember::updateOrCreate(
@@ -297,8 +297,8 @@ class CentralApprovalController extends Controller
             'is_team_admin' => $isTeamAdmin,
         ]);
 
-        if ($isTeamAdmin && $member->user && $member->user->role === 'contributor') {
-            $member->user->update(['role' => 'admin_team']);
+        if ($isTeamAdmin && $member->user && in_array($member->user->role, ['user', 'contributor'], true)) {
+            $member->user->update(['role' => 'ketua_tim']);
         }
 
         return back()->with('success', "Role {$member->user?->email} di {$member->organization?->name} berhasil diperbarui.");

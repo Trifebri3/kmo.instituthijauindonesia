@@ -16,7 +16,9 @@ use App\Models\User;
 use App\Services\KmoNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 class KetuaTimDashboardController extends Controller
 {
@@ -42,6 +44,8 @@ class KetuaTimDashboardController extends Controller
             ->get();
 
         $qcQueue = $recentContents->whereIn('status', ['submitted', 'qc_revision']);
+        $needsDelegation = $recentContents->filter(fn ($c) => $c->tasks->isEmpty() || !$c->pic_user_id);
+        $completedCount = $recentContents->where('status', 'completed')->count();
 
         $myRequests = ContentRequest::with(['contents.organization', 'contents.pic', 'reviewer'])
             ->where(function ($q) use ($user) {
@@ -54,7 +58,7 @@ class KetuaTimDashboardController extends Controller
             ->limit(30)
             ->get();
 
-        return view('ketua_tim.dashboard', compact('user', 'myOrganizations', 'recentContents', 'qcQueue', 'myRequests'));
+        return view('ketua_tim.dashboard', compact('user', 'myOrganizations', 'recentContents', 'qcQueue', 'needsDelegation', 'completedCount', 'myRequests'));
     }
 
     public function showTeam(Organization $organization)
@@ -80,19 +84,64 @@ class KetuaTimDashboardController extends Controller
 
         $data = $request->validate([
             'email' => ['required', 'email', 'max:180'],
+            'mode' => ['nullable', 'in:invite,direct'],
+            'name' => ['nullable', 'string', 'max:150'],
+            'password' => ['nullable', 'string', 'min:6'],
             'roles' => ['required', 'array', 'min:1'],
             'is_team_admin' => ['nullable', 'boolean'],
         ]);
 
-        $email = strtolower(trim($data['email']));
-        $existingUser = User::where('email', $email)->first();
+        $email = Str::lower(trim($data['email']));
+        $mode = $data['mode'] ?? 'invite';
+        $roles = array_values($data['roles']);
+        $isTeamAdmin = $request->boolean('is_team_admin');
 
+        if ($mode === 'direct') {
+            $request->validate([
+                'name' => ['required', 'string', 'max:150'],
+                'password' => ['required', 'string', 'min:6'],
+            ]);
+
+            $existing = User::where('email', $email)->first();
+            $targetRole = ($existing && $existing->isSuperAdmin())
+                ? 'super_admin'
+                : ($isTeamAdmin ? 'ketua_tim' : ($existing && $existing->isKetuaTim() ? 'ketua_tim' : 'user'));
+
+            $user = User::updateOrCreate(
+                ['email' => $email],
+                [
+                    'name' => trim((string) $data['name']),
+                    'password' => Hash::make((string) $data['password']),
+                    'role' => $targetRole,
+                    'is_active' => true,
+                    'email_verified_at' => now(),
+                ]
+            );
+
+            OrganizationMember::updateOrCreate(
+                ['organization_id' => $organization->id, 'user_id' => $user->id],
+                [
+                    'roles' => $roles,
+                    'is_team_admin' => $isTeamAdmin,
+                    'is_active' => true,
+                ]
+            );
+
+            ActivityLog::record(Auth::id(), 'Organization', $organization->id, 'member_provisioned', "Ketua Tim mengaktifkan akun {$email} di {$organization->name}.");
+            return back()->with('success', "Akun {$email} berhasil diaktifkan di {$organization->name} dan sudah bisa langsung login di /login.");
+        }
+
+        $existingUser = User::where('email', $email)->first();
         if ($existingUser) {
+            if ($isTeamAdmin && in_array($existingUser->role, ['user', 'contributor'], true)) {
+                $existingUser->update(['role' => 'ketua_tim']);
+            }
+
             OrganizationMember::updateOrCreate(
                 ['organization_id' => $organization->id, 'user_id' => $existingUser->id],
                 [
-                    'roles' => $data['roles'],
-                    'is_team_admin' => $request->boolean('is_team_admin'),
+                    'roles' => $roles,
+                    'is_team_admin' => $isTeamAdmin,
                     'is_active' => true,
                 ]
             );
@@ -105,8 +154,8 @@ class KetuaTimDashboardController extends Controller
         TeamInvitation::create([
             'organization_id' => $organization->id,
             'email' => $email,
-            'roles' => $data['roles'],
-            'is_team_admin' => $request->boolean('is_team_admin'),
+            'roles' => $roles,
+            'is_team_admin' => $isTeamAdmin,
             'token' => $token,
             'invited_by' => Auth::id(),
             'expires_at' => now()->addDays(7),
@@ -115,14 +164,49 @@ class KetuaTimDashboardController extends Controller
         $acceptUrl = route('invitations.show', $token);
         try {
             Mail::raw(
-                "Anda diundang bergabung ke workspace \"{$organization->name}\" di KMO Institut Hijau Indonesia.\nKlik tautan berikut untuk bergabung: {$acceptUrl}",
+                "Anda diundang bergabung ke workspace \"{$organization->name}\" di KMO Institut Hijau Indonesia.\nKlik tautan berikut untuk membuat kata sandi dan bergabung: {$acceptUrl}",
                 fn ($m) => $m->to($email)->subject("[KMO IHI] Undangan Bergabung Tim: {$organization->name}")
             );
         } catch (\Throwable $e) {
             // Fallback silently
         }
 
-        return back()->with('success', "Undangan dikirim ke {$email}. Link gabung: {$acceptUrl}");
+        return back()->with('success', "Undangan dikirim ke {$email}. Link gabung (7 hari): {$acceptUrl}");
+    }
+
+    public function updateMember(Request $request, Organization $organization, OrganizationMember $member)
+    {
+        if (!Auth::user()->isTeamAdminOf($organization->id) || $member->organization_id !== $organization->id) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'roles' => ['required', 'array', 'min:1'],
+            'is_team_admin' => ['nullable', 'boolean'],
+        ]);
+
+        $isTeamAdmin = $request->boolean('is_team_admin');
+        $member->update([
+            'roles' => array_values($data['roles']),
+            'is_team_admin' => $isTeamAdmin,
+        ]);
+
+        if ($isTeamAdmin && $member->user && in_array($member->user->role, ['user', 'contributor'], true)) {
+            $member->user->update(['role' => 'ketua_tim']);
+        }
+
+        return back()->with('success', "Role {$member->user?->email} berhasil diperbarui.");
+    }
+
+    public function removeMember(Organization $organization, OrganizationMember $member)
+    {
+        if (!Auth::user()->isTeamAdminOf($organization->id) || $member->organization_id !== $organization->id) {
+            abort(403);
+        }
+
+        $email = $member->user?->email ?? 'anggota';
+        $member->delete();
+        return back()->with('success', "{$email} dihapus dari tim {$organization->name}.");
     }
 
     public function showContent(Content $content)
