@@ -6,11 +6,14 @@ use App\Models\ActivityLog;
 use App\Models\Content;
 use App\Models\ContentRequest;
 use App\Models\Organization;
+use App\Models\OrganizationMember;
+use App\Models\TeamInvitation;
 use App\Models\User;
 use App\Services\KmoNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -47,8 +50,24 @@ class CentralApprovalController extends Controller
         ];
 
         $logs = ActivityLog::with('user')->latest('created_at')->limit(30)->get();
+        $allMembers = OrganizationMember::with(['user', 'organization'])->latest()->get();
+        $pendingInvitations = TeamInvitation::with('organization')
+            ->whereNull('accepted_at')
+            ->where('expires_at', '>', now())
+            ->latest()
+            ->get();
 
-        return view('admin.index', compact('requests', 'contents', 'organizations', 'stats', 'logs', 'statusFilter', 'orgFilter'));
+        return view('admin.index', compact(
+            'requests',
+            'contents',
+            'organizations',
+            'stats',
+            'logs',
+            'statusFilter',
+            'orgFilter',
+            'allMembers',
+            'pendingInvitations'
+        ));
     }
 
     public function approveAndDistribute(Request $request, ContentRequest $contentRequest)
@@ -163,5 +182,139 @@ class CentralApprovalController extends Controller
         Organization::create($data);
 
         return back()->with('success', "Struktur organisasi \"{$data['name']}\" berhasil dibuat.");
+    }
+
+    public function inviteOrProvisionMember(Request $request)
+    {
+        $data = $request->validate([
+            'organization_id' => ['required', 'exists:organizations,id'],
+            'email' => ['required', 'email', 'max:180'],
+            'mode' => ['required', 'in:invite,direct'],
+            'name' => ['nullable', 'string', 'max:150'],
+            'password' => ['nullable', 'string', 'min:6'],
+            'roles' => ['required', 'array', 'min:1'],
+            'is_team_admin' => ['nullable', 'boolean'],
+        ]);
+
+        $organization = Organization::findOrFail($data['organization_id']);
+        $email = Str::lower(trim($data['email']));
+        $isTeamAdmin = $request->boolean('is_team_admin');
+        $roles = array_values($data['roles']);
+
+        if ($data['mode'] === 'direct') {
+            $request->validate([
+                'name' => ['required', 'string', 'max:150'],
+                'password' => ['required', 'string', 'min:6'],
+            ]);
+
+            $existing = User::where('email', $email)->first();
+            $targetRole = ($existing && $existing->role === 'super_admin')
+                ? 'super_admin'
+                : ($isTeamAdmin ? 'admin_team' : ($existing?->role === 'admin_team' ? 'admin_team' : 'contributor'));
+
+            $user = User::updateOrCreate(
+                ['email' => $email],
+                [
+                    'name' => trim((string) $data['name']),
+                    'password' => Hash::make((string) $data['password']),
+                    'role' => $targetRole,
+                    'is_active' => true,
+                    'email_verified_at' => now(),
+                ]
+            );
+
+            OrganizationMember::updateOrCreate(
+                ['organization_id' => $organization->id, 'user_id' => $user->id],
+                [
+                    'roles' => $roles,
+                    'is_team_admin' => $isTeamAdmin,
+                    'is_active' => true,
+                ]
+            );
+
+            ActivityLog::record(Auth::id(), 'Organization', $organization->id, 'member_provisioned', "Super Admin mengaktifkan akun {$email} di {$organization->name} (" . implode(', ', $roles) . ").");
+
+            return back()->with('success', "Akun {$email} berhasil diaktifkan di {$organization->name} dan sudah bisa login di /login menggunakan email & kata sandi.");
+        }
+
+        $existingUser = User::where('email', $email)->first();
+        if ($existingUser) {
+            if ($isTeamAdmin && $existingUser->role === 'contributor') {
+                $existingUser->update(['role' => 'admin_team']);
+            }
+
+            OrganizationMember::updateOrCreate(
+                ['organization_id' => $organization->id, 'user_id' => $existingUser->id],
+                [
+                    'roles' => $roles,
+                    'is_team_admin' => $isTeamAdmin,
+                    'is_active' => true,
+                ]
+            );
+
+            ActivityLog::record(Auth::id(), 'Organization', $organization->id, 'member_added', "Super Admin menambahkan {$email} ke {$organization->name}.");
+            return back()->with('success', "{$email} sudah terdaftar dan langsung ditambahkan ke {$organization->name} dengan role: " . implode(', ', $roles) . '.');
+        }
+
+        $token = bin2hex(random_bytes(32));
+        TeamInvitation::create([
+            'organization_id' => $organization->id,
+            'email' => $email,
+            'roles' => $roles,
+            'is_team_admin' => $isTeamAdmin,
+            'token' => $token,
+            'invited_by' => Auth::id(),
+            'expires_at' => now()->addDays(7),
+        ]);
+
+        $acceptUrl = route('invitations.show', $token);
+        try {
+            Mail::raw(
+                "Anda diundang oleh Super Admin untuk bergabung ke workspace \"{$organization->name}\" di KMO Institut Hijau Indonesia.\n"
+                . "Role Anda: " . implode(', ', $roles) . ($isTeamAdmin ? ' (Admin Tim)' : '') . "\n\n"
+                . "Klik tautan berikut untuk membuat kata sandi dan masuk: {$acceptUrl}",
+                fn ($m) => $m->to($email)->subject("[KMO IHI] Undangan Bergabung Tim: {$organization->name}")
+            );
+        } catch (\Throwable $e) {
+            // Fallback silently
+        }
+
+        ActivityLog::record(Auth::id(), 'Organization', $organization->id, 'member_invited', "Super Admin mengundang {$email} ke {$organization->name}.");
+
+        return back()->with('success', "Undangan dikirim ke {$email}. Link gabung (berlaku 7 hari): {$acceptUrl}");
+    }
+
+    public function updateMemberRoles(Request $request, OrganizationMember $member)
+    {
+        $data = $request->validate([
+            'roles' => ['required', 'array', 'min:1'],
+            'is_team_admin' => ['nullable', 'boolean'],
+        ]);
+
+        $isTeamAdmin = $request->boolean('is_team_admin');
+        $member->update([
+            'roles' => array_values($data['roles']),
+            'is_team_admin' => $isTeamAdmin,
+        ]);
+
+        if ($isTeamAdmin && $member->user && $member->user->role === 'contributor') {
+            $member->user->update(['role' => 'admin_team']);
+        }
+
+        return back()->with('success', "Role {$member->user?->email} di {$member->organization?->name} berhasil diperbarui.");
+    }
+
+    public function removeMember(OrganizationMember $member)
+    {
+        $email = $member->user?->email ?? 'anggota';
+        $member->delete();
+        return back()->with('success', "{$email} berhasil dihapus dari workspace tim.");
+    }
+
+    public function cancelInvitation(TeamInvitation $invitation)
+    {
+        $email = $invitation->email;
+        $invitation->delete();
+        return back()->with('success', "Undangan untuk {$email} dibatalkan.");
     }
 }

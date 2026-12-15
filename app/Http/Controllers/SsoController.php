@@ -11,6 +11,43 @@ use Illuminate\Support\Str;
 
 class SsoController extends Controller
 {
+    public function showLogin()
+    {
+        if (Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+
+        return view('auth.login');
+    }
+
+    public function processLocalLogin(Request $request)
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        $email = Str::lower(trim($data['email']));
+        $user = User::where('email', $email)->first();
+
+        if (!$user || !$user->password || !Hash::check($data['password'], $user->password)) {
+            return back()->withInput(['email' => $email])->withErrors([
+                'email' => 'Email atau kata sandi tidak sesuai.',
+            ]);
+        }
+
+        if (!$user->is_active) {
+            return back()->withInput(['email' => $email])->withErrors([
+                'email' => 'Akun Anda sedang dinonaktifkan. Hubungi Super Admin KMO.',
+            ]);
+        }
+
+        Auth::login($user, true);
+        $request->session()->regenerate();
+
+        return redirect()->intended(route('dashboard'));
+    }
+
     public function redirectToInPortal()
     {
         if (!config('services.in_portal.sso_enabled', true) && app()->isLocal()) {

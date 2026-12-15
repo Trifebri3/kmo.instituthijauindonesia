@@ -117,6 +117,162 @@
         </div>
     </section>
 
+    <!-- Manajemen Akses, Role & Undangan Email (Internal / Eksternal) -->
+    <section class="rounded-3xl bg-white border border-emerald-200 p-6 space-y-5 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+            <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Super Admin Access Control</span>
+                <h2 class="text-base font-extrabold text-slate-900">Undang Email Luar / Atur Role Akses Tim</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Undang email eksternal (Gmail/organisasi lain) atau aktifkan akun langsung dengan role spesifik agar bisa login di <code>/login</code>.</p>
+            </div>
+        </div>
+
+        <form action="{{ route('admin.members.invite') }}" method="POST" class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-4 text-xs" id="sa-invite-form">
+            @csrf
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">1. Pilih Workspace / Tim *</label>
+                    <select name="organization_id" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2">
+                        @foreach($organizations as $org)
+                            <option value="{{ $org->id }}">{{ $org->name }} ({{ $org->type }})</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">2. Email (Internal atau Gmail/Luar) *</label>
+                    <input type="email" name="email" required placeholder="nama@gmail.com" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">3. Mode Aktivasi *</label>
+                    <select name="mode" id="sa-invite-mode" onchange="toggleDirectFields(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2">
+                        <option value="invite">Kirim Link Undangan Email (7 Hari)</option>
+                        <option value="direct">Buat / Aktifkan Akun Langsung (+ Password)</option>
+                    </select>
+                </div>
+                <div class="flex items-end">
+                    <label class="inline-flex items-center gap-2 font-bold text-slate-800 bg-white border border-slate-300 rounded-xl px-3 py-2 w-full cursor-pointer">
+                        <input type="checkbox" name="is_team_admin" value="1" class="rounded text-emerald-700">
+                        <span>Jadikan Admin Tim</span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="sa-direct-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 bg-emerald-50/60 border border-emerald-200 rounded-xl p-3">
+                <div>
+                    <label class="block font-bold text-emerald-950 mb-1">Nama Lengkap Pengguna *</label>
+                    <input type="text" name="name" id="sa-direct-name" placeholder="Nama lengkap untuk login" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2">
+                </div>
+                <div>
+                    <label class="block font-bold text-emerald-950 mb-1">Kata Sandi Login Sementara (min. 6 karakter) *</label>
+                    <input type="text" name="password" id="sa-direct-pass" placeholder="Contoh: KmoIhi2026!" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2">
+                </div>
+            </div>
+
+            <div class="space-y-1.5">
+                <div class="font-bold text-slate-700">4. Pilih Role di Tim *</div>
+                <div class="flex flex-wrap gap-2">
+                    @foreach(['copywriter', 'editor', 'designer', 'social_media', 'publisher', 'dokumentator', 'reviewer'] as $r)
+                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-emerald-400">
+                            <input type="checkbox" name="roles[]" value="{{ $r }}" class="rounded text-emerald-700">
+                            <span class="font-semibold capitalize">{{ str_replace('_', ' ', $r) }}</span>
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold cursor-pointer">
+                Simpan &amp; Undang / Aktifkan Akses
+            </button>
+        </form>
+
+        <script>
+            function toggleDirectFields(val) {
+                const box = document.getElementById('sa-direct-fields');
+                const n = document.getElementById('sa-direct-name');
+                const p = document.getElementById('sa-direct-pass');
+                if (val === 'direct') {
+                    box.classList.remove('hidden');
+                    n.setAttribute('required', 'required');
+                    p.setAttribute('required', 'required');
+                } else {
+                    box.classList.add('hidden');
+                    n.removeAttribute('required');
+                    p.removeAttribute('required');
+                }
+            }
+        </script>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
+            <div class="space-y-2">
+                <h3 class="font-bold text-slate-800">Anggota &amp; Role Aktif ({{ $allMembers->count() }})</h3>
+                <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                    @forelse($allMembers as $mem)
+                        <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <div class="font-bold text-slate-900">{{ $mem->user?->name ?? '-' }} <span class="text-emerald-700 font-semibold">&middot; {{ $mem->organization?->name }}</span></div>
+                                    <div class="text-slate-500 font-mono text-[11px]">{{ $mem->user?->email }}</div>
+                                </div>
+                                <form action="{{ route('admin.members.remove', $mem) }}" method="POST" onsubmit="return confirm('Hapus anggota ini dari tim?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[10px] hover:bg-rose-100">Hapus</button>
+                                </form>
+                            </div>
+                            <form action="{{ route('admin.members.update', $mem) }}" method="POST" class="space-y-1.5">
+                                @csrf
+                                <div class="flex flex-wrap gap-1.5">
+                                    @foreach(['copywriter', 'editor', 'designer', 'social_media', 'publisher', 'dokumentator', 'reviewer'] as $r)
+                                        <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[10px] cursor-pointer">
+                                            <input type="checkbox" name="roles[]" value="{{ $r }}" {{ in_array($r, $mem->roles ?? [], true) ? 'checked' : '' }}>
+                                            <span>{{ $r }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                                <div class="flex items-center justify-between pt-1">
+                                    <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
+                                        <input type="checkbox" name="is_team_admin" value="1" {{ $mem->is_team_admin ? 'checked' : '' }}>
+                                        <span>Admin Tim</span>
+                                    </label>
+                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-[10px]">Update Role</button>
+                                </div>
+                            </form>
+                        </div>
+                    @empty
+                        <div class="text-slate-400 italic">Belum ada anggota tim terdaftar.</div>
+                    @endforelse
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <h3 class="font-bold text-slate-800">Undangan Email Tertunda ({{ $pendingInvitations->count() }})</h3>
+                <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                    @forelse($pendingInvitations as $inv)
+                        <div class="p-3 rounded-2xl border border-amber-200 bg-amber-50/40 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="font-bold text-slate-900">{{ $inv->email }}</div>
+                                    <div class="text-[11px] text-slate-600">{{ $inv->organization?->name }} &middot; Role: <strong>{{ implode(', ', $inv->roles ?? []) }}</strong>{{ $inv->is_team_admin ? ' (Admin Tim)' : '' }}</div>
+                                </div>
+                                <form action="{{ route('admin.invitations.cancel', $inv) }}" method="POST">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[10px]">Batalkan</button>
+                                </form>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="text" readonly value="{{ route('invitations.show', $inv->token) }}" onclick="this.select()"
+                                    class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[10px] text-slate-600">
+                            </div>
+                        </div>
+                    @empty
+                        <div class="text-slate-400 italic">Tidak ada undangan email tertunda.</div>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    </section>
+
     <!-- Ringkasan Tim & Tambah Struktur Organisasi -->
     <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="rounded-3xl bg-white border border-slate-200 p-6 space-y-4">

@@ -17,8 +17,9 @@ Route::get('/track', [PublicRequestController::class, 'track'])->name('public.tr
 Route::get('/invitations/{token}', [WorkspaceController::class, 'showInvitation'])->name('invitations.show');
 Route::post('/invitations/{token}', [WorkspaceController::class, 'acceptInvitation'])->name('invitations.accept');
 
-// SSO IN Portal
-Route::get('/login', [SsoController::class, 'redirectToInPortal'])->name('login');
+// SSO IN Portal & Local/External Login
+Route::get('/login', [SsoController::class, 'showLogin'])->name('login');
+Route::post('/login', [SsoController::class, 'processLocalLogin'])->name('login.local');
 Route::get('/sso/in', [SsoController::class, 'redirectToInPortal'])->name('sso.in');
 Route::get('/sso/callback', [SsoController::class, 'callback'])->name('sso.callback');
 Route::post('/logout', [SsoController::class, 'logout'])->name('logout');
@@ -46,5 +47,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/requests/{contentRequest}/revision', [CentralApprovalController::class, 'requestRevision'])->name('requests.revision');
         Route::post('/requests/{contentRequest}/reject', [CentralApprovalController::class, 'reject'])->name('requests.reject');
         Route::post('/organizations', [CentralApprovalController::class, 'storeOrganization'])->name('organizations.store');
+        Route::post('/invite-member', [CentralApprovalController::class, 'inviteOrProvisionMember'])->name('members.invite');
+        Route::post('/members/{member}/update', [CentralApprovalController::class, 'updateMemberRoles'])->name('members.update');
+        Route::delete('/members/{member}', [CentralApprovalController::class, 'removeMember'])->name('members.remove');
+        Route::delete('/invitations/{invitation}', [CentralApprovalController::class, 'cancelInvitation'])->name('invitations.cancel');
     });
 });
