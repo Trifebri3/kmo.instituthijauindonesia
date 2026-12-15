@@ -51,7 +51,7 @@
     <section class="rounded-3xl bg-white border border-slate-200 p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold">Antrean Pengajuan Konten</h2>
-            <form action="{{ route('superadmin.index') }}" method="GET" class="flex gap-2 text-xs">
+            <form action="{{ route('superadmin.dashboard') }}" method="GET" class="flex gap-2 text-xs">
                 <select name="status" class="rounded-xl border border-slate-300 px-3 py-1.5">
                     <option value="">Semua Status</option>
                     @foreach(['new', 'under_review', 'revision_needed', 'distributed', 'rejected'] as $st)
