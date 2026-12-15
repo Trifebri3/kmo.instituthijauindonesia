@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\Content;
+use App\Models\ContentRequest;
 use App\Models\ContentRevision;
 use App\Models\ContentTask;
 use App\Models\Organization;
@@ -43,7 +44,18 @@ class WorkspaceController extends Controller
             ->limit(20)
             ->get();
 
-        return view('workspace.index', compact('user', 'myOrganizations', 'myTasks', 'recentContents'));
+        $myRequests = ContentRequest::with(['contents.organization', 'contents.pic', 'reviewer'])
+            ->where(function ($q) use ($user) {
+                $q->where('user_id', $user->id);
+                if (!empty($user->email)) {
+                    $q->orWhere('requester_email', strtolower(trim((string) $user->email)));
+                }
+            })
+            ->latest()
+            ->limit(30)
+            ->get();
+
+        return view('workspace.index', compact('user', 'myOrganizations', 'myTasks', 'recentContents', 'myRequests'));
     }
 
     public function showTeam(Organization $organization)

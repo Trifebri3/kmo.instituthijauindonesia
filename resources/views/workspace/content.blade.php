@@ -15,6 +15,94 @@
         </div>
     </div>
 
+    @if($content->request)
+        @php $req = $content->request; @endphp
+        <section class="rounded-3xl bg-white border border-emerald-200 p-5 sm:p-6 space-y-4 text-xs shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Detail Formulir Pengajuan</span>
+                    <h2 class="text-sm font-extrabold text-slate-900">Brief &amp; Kebutuhan dari Pengaju ({{ $req->request_code }})</h2>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2.5 py-1 rounded-full bg-slate-100 font-bold text-slate-700">{{ $req->content_type }}</span>
+                    <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 font-bold">{{ $req->output_format }}</span>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-bold uppercase">Urgensi: {{ $req->urgency }}</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 rounded-2xl p-3.5 border border-slate-100">
+                <div>
+                    <div class="text-[10px] font-bold text-slate-400 uppercase">Nama Pengaju</div>
+                    <div class="font-bold text-slate-900 mt-0.5">{{ $req->requester_name }}</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-bold text-slate-400 uppercase">Asal Unit / Program</div>
+                    <div class="font-bold text-slate-900 mt-0.5">{{ $req->source_unit }}</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-bold text-slate-400 uppercase">Kontak Email / WhatsApp</div>
+                    <div class="font-semibold text-slate-800 mt-0.5">{{ $req->requester_email }} &middot; {{ $req->requester_whatsapp }}</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-bold text-slate-400 uppercase">Target Tanggal Tayang</div>
+                    <div class="font-bold text-emerald-800 mt-0.5">{{ $req->target_publish_date?->format('d M Y') ?? '-' }}</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="rounded-2xl border border-slate-100 bg-slate-50/50 p-3.5 space-y-1">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase">Deskripsi Kebutuhan</div>
+                    <div class="text-slate-800 whitespace-pre-line leading-relaxed">{{ $req->description ?: '-' }}</div>
+                </div>
+                <div class="rounded-2xl border border-slate-100 bg-slate-50/50 p-3.5 space-y-1">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase">Latar Belakang &amp; Justifikasi</div>
+                    <div class="text-slate-800 whitespace-pre-line leading-relaxed">{{ $req->justification ?: '-' }}</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="rounded-2xl border border-slate-100 p-3">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase">Tujuan Publikasi</div>
+                    <div class="text-slate-800 font-medium mt-0.5">{{ $req->publication_goal ?: '-' }}</div>
+                </div>
+                <div class="rounded-2xl border border-slate-100 p-3">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase">Target Audiens</div>
+                    <div class="text-slate-800 font-medium mt-0.5">{{ $req->target_audience ?: '-' }}</div>
+                </div>
+                <div class="rounded-2xl border border-slate-100 p-3">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase">Platform Dituju</div>
+                    <div class="flex flex-wrap gap-1 mt-1">
+                        @forelse((array) ($req->platforms ?? []) as $plat)
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-bold text-[10px]">{{ $plat }}</span>
+                        @empty
+                            <span class="text-slate-400">-</span>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+
+            @if($req->reference_url || $req->attachment_path || $req->review_notes)
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    @if($req->reference_url)
+                        <a href="{{ $req->reference_url }}" target="_blank" class="inline-flex items-center px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold hover:bg-emerald-100 transition">
+                            Buka Link Bahan / Referensi &#8599;
+                        </a>
+                    @endif
+                    @if($req->attachment_path)
+                        <a href="{{ asset('storage/' . $req->attachment_path) }}" target="_blank" class="inline-flex items-center px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 font-bold hover:bg-sky-100 transition">
+                            Unduh Lampiran Pengaju &#8599;
+                        </a>
+                    @endif
+                    @if($req->review_notes)
+                        <div class="w-full rounded-xl bg-amber-50 border border-amber-200 text-amber-950 px-3 py-2 mt-1">
+                            <strong>Catatan Approval / Super Admin:</strong> {{ $req->review_notes }}
+                        </div>
+                    @endif
+                </div>
+            @endif
+        </section>
+    @endif
+
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Left: Production, QC, & Publication Evidence Gate -->
         <div class="lg:col-span-7 space-y-6">
