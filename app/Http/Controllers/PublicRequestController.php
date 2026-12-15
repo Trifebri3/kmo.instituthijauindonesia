@@ -93,7 +93,13 @@ class PublicRequestController extends Controller
     {
         $code = trim((string) $request->query('code', ''));
         $record = $code !== ''
-            ? ContentRequest::with(['contents.organization', 'contents.pic'])->where('request_code', $code)->first()
+            ? ContentRequest::with([
+                'reviewer',
+                'contents.organization',
+                'contents.pic',
+                'contents.tasks.assignee',
+                'contents.revisions.user',
+            ])->where('request_code', $code)->first()
             : null;
 
         return view('public.track', [
