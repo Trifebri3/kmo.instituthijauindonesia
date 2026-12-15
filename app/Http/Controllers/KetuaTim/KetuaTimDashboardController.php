@@ -384,4 +384,75 @@ class KetuaTimDashboardController extends Controller
 
         return back()->with('success', $data['decision'] === 'approve' ? 'QC disetujui!' : 'Permintaan revisi dikembalikan ke PIC.');
     }
+
+    /**
+     * Ketua Tim melakukan ACC atau Minta Revisi beserta catatan langsung pada tugas anggota tertentu.
+     */
+    public function reviewTask(Request $request, Content $content, ContentTask $task)
+    {
+        if (!Auth::user()->isTeamAdminOf($content->organization_id) || $task->content_id !== $content->id) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'decision' => ['required', 'in:approve,revision'],
+            'notes' => ['nullable', 'string', 'max:1500'],
+        ]);
+
+        if ($data['decision'] === 'revision' && blank($data['notes'] ?? null)) {
+            return back()->with('error', 'Harap tuliskan catatan revisi agar anggota tim tahu bagian yang perlu diperbaiki.');
+        }
+
+        $isApprove = $data['decision'] === 'approve';
+        $noteText = trim((string) ($data['notes'] ?? ''));
+
+        $task->update([
+            'status' => $isApprove ? 'completed' : 'revision',
+            'notes' => $noteText !== '' ? $noteText : ($isApprove ? 'Disetujui (ACC) oleh Ketua Tim.' : $task->notes),
+            'completed_at' => $isApprove ? now() : null,
+        ]);
+
+        ContentRevision::create([
+            'content_id' => $content->id,
+            'user_id' => Auth::id(),
+            'action' => $isApprove ? 'task_approved' : 'task_revision_requested',
+            'comment' => "[{$task->title} - " . ($task->assignee?->name ?? 'Anggota') . "] " . ($noteText !== '' ? $noteText : 'ACC oleh Ketua Tim.'),
+        ]);
+
+        ActivityLog::record(
+            Auth::id(),
+            'ContentTask',
+            $task->id,
+            $isApprove ? 'approved' : 'revision_requested',
+            "Tugas \"{$task->title}\" " . ($isApprove ? 'di-ACC' : 'diminta revisi') . " oleh Ketua Tim."
+        );
+
+        if ($isApprove) {
+            $this->unlockNextSequentialTasks($content, (int) ($task->step_order ?? 1));
+        }
+
+        if ($task->assignee) {
+            $targetRoute = $task->assignee->isKetuaTim()
+                ? route('ketua_tim.contents.show', $content)
+                : route('user.contents.show', $content);
+
+            app(KmoNotificationService::class)->notifyUsers(
+                $task->assignee,
+                ($isApprove ? "Tugas Di-ACC: " : "Perlu Revisi: ") . $task->title,
+                ($isApprove
+                    ? "Ketua Tim menyetujui hasil tugas Anda pada konten \"{$content->title}\"."
+                    : "Ketua Tim meminta revisi pada tugas Anda di konten \"{$content->title}\".")
+                    . ($noteText !== '' ? " Catatan: {$noteText}" : ''),
+                $targetRoute,
+                $isApprove ? 'task_approved' : 'task_revision'
+            );
+        }
+
+        return back()->with(
+            'success',
+            $isApprove
+                ? "Tugas \"{$task->title}\" berhasil di-ACC! Tahap berikutnya (jika ada) otomatis dibuka."
+                : "Permintaan revisi & catatan berhasil dikirim ke {$task->assignee?->name}."
+        );
+    }
 }

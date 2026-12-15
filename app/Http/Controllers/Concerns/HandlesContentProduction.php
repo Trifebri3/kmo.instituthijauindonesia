@@ -137,45 +137,56 @@ trait HandlesContentProduction
 
         ActivityLog::record($user->id, 'ContentTask', $task->id, 'completed', "Tugas tahap {$task->step_order} ({$task->title}) diselesaikan.");
 
-        // Buka tahap berikutnya jika masih ada tugas berurutan yang berstatus waiting
+        $this->unlockNextSequentialTasks($content, (int) ($task->step_order ?? 1));
+
+        return back()->with('success', "Tugas \"{$task->title}\" ditandai selesai! Tahap berikutnya (jika ada) otomatis diaktifkan.");
+    }
+
+    /**
+     * Aktifkan tugas tahap berikutnya secara otomatis bila seluruh tugas pada tahap saat ini sudah selesai.
+     */
+    protected function unlockNextSequentialTasks(Content $content, int $currentStepOrder): void
+    {
         $hasPendingAtSameStep = ContentTask::where('content_id', $content->id)
-            ->where('step_order', $task->step_order)
+            ->where('step_order', $currentStepOrder)
             ->whereIn('status', ['assigned', 'in_progress', 'revision', 'waiting'])
             ->exists();
 
-        if (!$hasPendingAtSameStep) {
-            $nextStepOrder = ContentTask::where('content_id', $content->id)
-                ->where('step_order', '>', $task->step_order)
-                ->where('status', 'waiting')
-                ->min('step_order');
-
-            if ($nextStepOrder !== null) {
-                $nextTasks = ContentTask::with('assignee')
-                    ->where('content_id', $content->id)
-                    ->where('step_order', $nextStepOrder)
-                    ->where('status', 'waiting')
-                    ->get();
-
-                foreach ($nextTasks as $nt) {
-                    $nt->update(['status' => 'assigned']);
-                    if ($nt->assignee) {
-                        $targetRoute = $nt->assignee->isKetuaTim()
-                            ? route('ketua_tim.contents.show', $content)
-                            : route('user.contents.show', $content);
-
-                        app(KmoNotificationService::class)->notifyUsers(
-                            $nt->assignee,
-                            "Giliran Anda (Tahap {$nt->step_order}): {$nt->title}",
-                            "Tahap sebelumnya telah selesai. Tugas Anda untuk konten \"{$content->title}\" sekarang aktif.",
-                            $targetRoute,
-                            'task_unlocked'
-                        );
-                    }
-                }
-            }
+        if ($hasPendingAtSameStep) {
+            return;
         }
 
-        return back()->with('success', "Tugas \"{$task->title}\" ditandai selesai! Tahap berikutnya (jika ada) otomatis diaktifkan.");
+        $nextStepOrder = ContentTask::where('content_id', $content->id)
+            ->where('step_order', '>', $currentStepOrder)
+            ->where('status', 'waiting')
+            ->min('step_order');
+
+        if ($nextStepOrder === null) {
+            return;
+        }
+
+        $nextTasks = ContentTask::with('assignee')
+            ->where('content_id', $content->id)
+            ->where('step_order', $nextStepOrder)
+            ->where('status', 'waiting')
+            ->get();
+
+        foreach ($nextTasks as $nt) {
+            $nt->update(['status' => 'assigned']);
+            if ($nt->assignee) {
+                $targetRoute = $nt->assignee->isKetuaTim()
+                    ? route('ketua_tim.contents.show', $content)
+                    : route('user.contents.show', $content);
+
+                app(KmoNotificationService::class)->notifyUsers(
+                    $nt->assignee,
+                    "Giliran Anda (Tahap {$nt->step_order}): {$nt->title}",
+                    "Tahap sebelumnya telah selesai. Tugas Anda untuk konten \"{$content->title}\" sekarang aktif.",
+                    $targetRoute,
+                    'task_unlocked'
+                );
+            }
+        }
     }
 
     protected function authorizeContentAccess(Content $content): void

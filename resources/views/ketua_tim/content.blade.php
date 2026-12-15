@@ -195,12 +195,13 @@
                     @forelse($sortedTasks as $t)
                         @php
                             $tBadge = match($t->status) {
-                                'completed' => ['label' => 'Selesai ✓', 'cls' => 'bg-emerald-100 text-emerald-900'],
+                                'completed' => ['label' => 'ACC / Selesai ✓', 'cls' => 'bg-emerald-100 text-emerald-900'],
+                                'revision' => ['label' => 'Perlu Revisi ⚠', 'cls' => 'bg-amber-100 text-amber-900'],
                                 'waiting' => ['label' => 'Menunggu Tahap Sebelumnya', 'cls' => 'bg-slate-200 text-slate-600'],
                                 default => ['label' => 'Aktif Dikerjakan', 'cls' => 'bg-sky-100 text-sky-900'],
                             };
                         @endphp
-                        <div class="p-3 rounded-2xl border {{ $t->status === 'completed' ? 'bg-emerald-50/40 border-emerald-200' : ($t->status === 'waiting' ? 'bg-slate-50 border-slate-200 opacity-80' : 'bg-white border-sky-200') }} space-y-1.5">
+                        <div class="p-3 rounded-2xl border {{ $t->status === 'completed' ? 'bg-emerald-50/40 border-emerald-200' : ($t->status === 'revision' ? 'bg-amber-50/50 border-amber-300' : ($t->status === 'waiting' ? 'bg-slate-50 border-slate-200 opacity-80' : 'bg-white border-sky-200')) }} space-y-2">
                             <div class="flex items-center justify-between gap-2">
                                 <div class="flex items-center gap-1.5">
                                     <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white font-bold text-[10px]">Tahap {{ $t->step_order ?? 1 }}</span>
@@ -218,14 +219,22 @@
                                         <div>Hasil: <a href="{{ $t->submission_url }}" target="_blank" class="text-emerald-700 font-bold underline">Buka Link Hasil &#8599;</a></div>
                                     @endif
                                     @if($t->notes)
-                                        <div>Catatan: {{ $t->notes }}</div>
+                                        <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
+                                            <span class="font-bold">Catatan:</span> {{ $t->notes }}
+                                        </div>
                                     @endif
                                 </div>
                             @endif
-                            @if($t->status !== 'completed' && $t->status !== 'waiting')
-                                <form action="{{ route('ketua_tim.contents.tasks.complete', [$content, $t]) }}" method="POST" class="pt-1">
+                            @if($t->status !== 'waiting')
+                                <form action="{{ route('ketua_tim.contents.tasks.review', [$content, $t]) }}" method="POST" class="pt-1.5 border-t border-slate-100 space-y-1.5">
                                     @csrf
-                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-800 text-white font-bold text-[10px]">Tandai Selesai &amp; Teruskan &rarr;</button>
+                                    <input type="text" name="notes" placeholder="Catatan ACC atau poin revisi untuk {{ $t->assignee?->name ?? 'anggota' }}..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] bg-white">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        @if($t->status !== 'completed')
+                                            <button type="submit" name="decision" value="approve" class="px-2.5 py-1 rounded-lg bg-emerald-800 text-white font-bold text-[10px]">ACC &amp; Teruskan &rarr;</button>
+                                        @endif
+                                        <button type="submit" name="decision" value="revision" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold text-[10px]">Minta Revisi</button>
+                                    </div>
                                 </form>
                             @endif
                         </div>

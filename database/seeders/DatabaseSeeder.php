@@ -15,7 +15,7 @@ class DatabaseSeeder extends Seeder
         $dti = User::updateOrCreate(
             ['email' => 'dti@instituthijauindonesia.or.id'],
             [
-                'name' => 'Direktorat Teknologi Informasi IHI',
+                'name' => 'Digital Technology & Innovation',
                 'password' => Hash::make('IHIDti2026!'),
                 'role' => 'super_admin',
                 'job_title' => 'Super Admin & Central Management',

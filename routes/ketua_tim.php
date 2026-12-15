@@ -13,6 +13,7 @@ Route::prefix('ketua-tim')->name('ketua_tim.')->middleware(['auth'])->group(func
     Route::get('/contents/{content}', [KetuaTimDashboardController::class, 'showContent'])->name('contents.show');
     Route::post('/contents/{content}/tasks', [KetuaTimDashboardController::class, 'delegateTask'])->name('contents.tasks.store');
     Route::post('/contents/{content}/tasks/{task}/complete', [KetuaTimDashboardController::class, 'completeTask'])->name('contents.tasks.complete');
+    Route::post('/contents/{content}/tasks/{task}/review', [KetuaTimDashboardController::class, 'reviewTask'])->name('contents.tasks.review');
     Route::post('/contents/{content}/production', [KetuaTimDashboardController::class, 'updateProduction'])->name('contents.production');
     Route::post('/contents/{content}/qc', [KetuaTimDashboardController::class, 'qcDecision'])->name('contents.qc');
     Route::post('/contents/{content}/evidence', [KetuaTimDashboardController::class, 'submitEvidenceAndComplete'])->name('contents.evidence');
